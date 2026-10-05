@@ -1,0 +1,60 @@
+name: Go env precedence
+description: >-
+  Check, inside a composite action, whether a step-level `env:` overrides the
+  GOTOOLCHAIN=local that actions/setup-go exports through GITHUB_ENV.
+
+inputs:
+  toolchain:
+    description: GOTOOLCHAIN to switch to in the override cases.
+    required: false
+    default: go1.26.8
+  vuls0_old_ref:
+    description: future-architect/vuls commit that only builds with Go 1.26.
+    required: false
+    default: 3266337a725b1209503128a32187e09b39c89b5d
+
+runs:
+  using: composite
+  steps:
+    - name: composite / baseline
+      shell: bash
+      run: |
+        "${GITHUB_ACTION_PATH}/report.sh" "composite: baseline" go1.27
+
+    - name: composite / step env
+      shell: bash
+      env:
+        GOTOOLCHAIN: ${{ inputs.toolchain }}
+        GOEXPERIMENT: jsonv2
+        WANT: ${{ inputs.toolchain }}
+      run: |
+        "${GITHUB_ACTION_PATH}/report.sh" "composite: step env" "$WANT"
+
+    - name: composite / inline
+      shell: bash
+      env:
+        TOOLCHAIN: ${{ inputs.toolchain }}
+      run: |
+        GOEXPERIMENT=jsonv2 GOTOOLCHAIN="${TOOLCHAIN}" "${GITHUB_ACTION_PATH}/report.sh" "composite: inline" "$TOOLCHAIN"
+
+    - name: composite / baseline again (no leak into later steps)
+      shell: bash
+      run: |
+        "${GITHUB_ACTION_PATH}/report.sh" "composite: baseline after overrides" go1.27
+
+    # The step as it would look in diff-guard with the override moved to the
+    # step-level env: the run script is the plain install line.
+    - name: composite / real install of the older vuls0 with step env
+      shell: bash
+      env:
+        VULS0_OLD_REF: ${{ inputs.vuls0_old_ref }}
+        GOTOOLCHAIN: ${{ inputs.toolchain }}
+        GOEXPERIMENT: jsonv2
+        WANT: ${{ inputs.toolchain }}
+      run: |
+        mkdir -p /tmp/vuls0-old-bin
+        GOBIN=/tmp/vuls0-old-bin go install "github.com/future-architect/vuls/cmd/vuls@${VULS0_OLD_REF}"
+        built=$(go version /tmp/vuls0-old-bin/vuls | awk '{print $2}')
+        if [[ "$built" == "$WANT"* ]]; then res=OK; else res=NG; fi
+        echo "| composite: real install (step env) | - | - | binary built with ${built} | ${WANT}* | ${res} |" | tee -a "$GITHUB_STEP_SUMMARY"
+        echo "composite: real install (step env): ${res}" >> "${RUNNER_TEMP}/go-env-precedence.results"

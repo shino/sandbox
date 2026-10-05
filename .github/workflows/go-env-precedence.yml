@@ -1,0 +1,66 @@
+name: Go env precedence test
+
+# Throwaway experiment: does a step-level `env:` win over the GOTOOLCHAIN=local
+# that actions/setup-go exports through GITHUB_ENV, both in a workflow step and
+# in a composite action step?
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/go-env-precedence.yml
+      - .github/actions/go-env-precedence/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: step env vs GITHUB_ENV
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go 1.27.x
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.x"
+          cache: false
+
+      - name: Summary header
+        run: |
+          {
+            echo "## Go env precedence"
+            echo "| case | go env GOTOOLCHAIN | go env GOEXPERIMENT | go version | expected | result |"
+            echo "|---|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: workflow / baseline
+        run: |
+          .github/actions/go-env-precedence/report.sh "workflow: baseline" go1.27
+
+      - name: workflow / step env
+        env:
+          GOTOOLCHAIN: go1.26.8
+          GOEXPERIMENT: jsonv2
+        run: |
+          .github/actions/go-env-precedence/report.sh "workflow: step env" go1.26.8
+
+      - name: workflow / inline
+        run: |
+          GOEXPERIMENT=jsonv2 GOTOOLCHAIN=go1.26.8 .github/actions/go-env-precedence/report.sh "workflow: inline" go1.26.8
+
+      - name: composite action cases
+        uses: ./.github/actions/go-env-precedence
+
+      - name: workflow / baseline after the composite action
+        run: |
+          .github/actions/go-env-precedence/report.sh "workflow: baseline after composite" go1.27
+
+      - name: Result
+        if: always()
+        run: |
+          cat "${RUNNER_TEMP}/go-env-precedence.results"
+          ! grep -q ': NG$' "${RUNNER_TEMP}/go-env-precedence.results"
