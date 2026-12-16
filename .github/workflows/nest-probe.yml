@@ -1,0 +1,21 @@
+name: nest-probe
+
+# Takes one concurrency group, named by the input, and records when it got it.
+
+on:
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Concurrency group to take
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  probe:
+    concurrency:
+      group: ${{ inputs.group }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: date -u +%FT%TZ

@@ -1,0 +1,19 @@
+name: nest-mid
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  first:
+    uses: ./.github/workflows/nest-leaf.yml
+
+  second:
+    needs: [first]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          date -u +%FT%TZ
+          sleep 60
+          date -u +%FT%TZ

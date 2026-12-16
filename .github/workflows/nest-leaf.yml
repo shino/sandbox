@@ -1,0 +1,17 @@
+name: nest-leaf
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  leaf:
+    concurrency:
+      group: nest-y
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          date -u +%FT%TZ
+          sleep 90
+          date -u +%FT%TZ

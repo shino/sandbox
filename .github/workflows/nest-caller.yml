@@ -1,0 +1,22 @@
+name: nest-caller
+
+# Does a concurrency group on a job that calls a reusable workflow stay held
+# until every job of the called workflow is done, and does a group on a job
+# inside the called workflow take effect at the same time?
+# Shape: caller job (group nest-x-<n>, matrix context as in a matrix of
+# callers) -> nest-mid.yml (first: calls nest-leaf.yml, whose job holds
+# nest-y; second: plain job after first) . Probe with nest-probe.yml.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  outer:
+    strategy:
+      matrix:
+        n: [a]
+    concurrency:
+      group: nest-x-${{ matrix.n }}
+    uses: ./.github/workflows/nest-mid.yml
